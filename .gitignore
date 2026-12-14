@@ -1,0 +1,10 @@
+# Defesa extra — hoje não existe nenhum destes arquivos nesta pasta (o .env e os scripts
+# administrativos moram em ~/webinario-copy/ferramentas/supabase/, fora deste repositório).
+# Isto aqui é só pra garantir que, se algum dia alguém copiar algo pra cá por engano, o git
+# nunca vai rastrear.
+.env
+.env.*
+*.key
+*secret*
+*token*
+.DS_Store
