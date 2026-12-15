@@ -8,6 +8,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Chivo:wght@400;600;700;900&family=IBM+Plex+Sans:wght@400;500;600&display=swap" rel="stylesheet">
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
 <style>
   /* Paleta: grafite profundo + gradientes azul-turquesa, inspirados na identidade Operation Webinar.
      O símbolo M original é recriado como forma vetorial (não a imagem fotográfica com textura/3D),
@@ -220,6 +221,44 @@
   }
   .attach .pin{flex:none;}
 
+  .attach-box{margin-top:12px;}
+  .attach-input-label{
+    display:inline-flex; align-items:center; gap:7px; cursor:pointer;
+    background:var(--surface-2); border:1px solid var(--border); border-radius:9px;
+    padding:8px 13px; font-size:13.5px; font-weight:600; color:var(--text);
+  }
+  .attach-input-label:hover{background:var(--surface-hover);}
+  /* Visualmente escondido, mas presente de verdade — "display:none" sozinho falha em abrir
+     o seletor de arquivo em alguns navegadores de celular (Safari iOS, alguns WebViews). */
+  .attach-input-label input{
+    position:absolute; width:1px; height:1px; padding:0; margin:-1px;
+    overflow:hidden; clip:rect(0,0,0,0); white-space:nowrap; border:0;
+  }
+  .attach-list{margin-top:10px; display:grid; gap:8px;}
+  .attach-item{
+    display:flex; align-items:center; gap:10px;
+    background:var(--surface-2); border:1px solid var(--border); border-radius:9px;
+    padding:7px 10px; font-size:13px;
+  }
+  .attach-item .thumb{
+    width:34px; height:34px; border-radius:6px; object-fit:cover; flex:none;
+    background:var(--surface); border:1px solid var(--border);
+  }
+  .attach-item .thumb-icon{
+    width:34px; height:34px; border-radius:6px; flex:none; display:flex;
+    align-items:center; justify-content:center; background:var(--surface);
+    border:1px solid var(--border); font-size:15px;
+  }
+  .attach-item .name{flex:1; min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; color:var(--text-muted);}
+  .attach-item .status{flex:none; font-size:11.5px; color:var(--text-faint);}
+  .attach-item .status.ok{color:var(--success);}
+  .attach-item .status.err{color:#e8827a;}
+  .attach-item button.rm{
+    flex:none; border:none; background:transparent; color:var(--text-faint);
+    cursor:pointer; font-size:15px; padding:2px 4px; border-radius:6px;
+  }
+  .attach-item button.rm:hover{color:#e8827a; background:rgba(232,130,122,0.1);}
+
   /* ---------- Rodapé de revisão ---------- */
   .review{margin-top:48px; padding:24px;}
   .review h2{font-size:20px; margin-bottom:6px; font-weight:800;}
@@ -422,6 +461,119 @@
     });
   }
 
+  // ---------- Anexos (upload real, via Edge Function + Storage) ----------
+  // A Edge Function "get-upload-url" valida o link (slug+token) e devolve uma URL assinada
+  // de upload — a chave administrativa nunca chega neste navegador, só a publishable key.
+  var storageClient = window.supabase
+    ? window.supabase.createClient(SUPABASE_URL, SUPABASE_PUBLISHABLE_KEY)
+    : null;
+  var EDGE_FUNCTION_URL = SUPABASE_URL + "/functions/v1/get-upload-url";
+  var ACCEPTED_PREVIEW = /^image\//;
+
+  function attachListEl_for(qn){
+    return document.querySelector('.attach-list[data-attach-q="' + qn + '"]');
+  }
+
+  function renderAttachmentRow(container, att, opts){
+    opts = opts || {};
+    var row = document.createElement("div");
+    row.className = "attach-item";
+    if (att.id) row.dataset.attachmentId = att.id;
+
+    var thumbHtml;
+    if (opts.previewUrl){
+      thumbHtml = '<img class="thumb" src="' + opts.previewUrl + '" alt="">';
+    } else if (att.content_type && ACCEPTED_PREVIEW.test(att.content_type)){
+      thumbHtml = '<span class="thumb-icon">🖼️</span>';
+    } else {
+      thumbHtml = '<span class="thumb-icon">📄</span>';
+    }
+
+    row.innerHTML =
+      thumbHtml +
+      '<span class="name"></span>' +
+      '<span class="status' + (opts.statusClass ? (" " + opts.statusClass) : "") + '"></span>' +
+      '<button type="button" class="rm" title="Remover">✕</button>';
+
+    row.querySelector(".name").textContent = att.file_name || "arquivo";
+    row.querySelector(".status").textContent = opts.statusText || "";
+
+    row.querySelector(".rm").addEventListener("click", function(){
+      if (!att.id){
+        row.remove(); // ainda enviando / não registrado no banco — só tira da tela
+        return;
+      }
+      row.querySelector(".rm").disabled = true;
+      callRpc("remove_attachment", { p_slug: PROJECT_SLUG, p_token: PROJECT_TOKEN, p_attachment_id: att.id })
+        .then(function(){ row.remove(); showToast("Anexo removido."); })
+        .catch(function(err){
+          row.querySelector(".rm").disabled = false;
+          showToast("Não deu pra remover: " + err.message);
+        });
+    });
+
+    container.appendChild(row);
+    return row;
+  }
+
+  function handleFileUpload(questionNumber, file){
+    if (document.getElementById("hp-field").value) return; // campo-isca
+    if (!storageClient){
+      showToast("Não deu pra carregar o componente de upload. Recarregue a página.");
+      return;
+    }
+    var container = attachListEl_for(questionNumber);
+    var previewUrl = ACCEPTED_PREVIEW.test(file.type) ? URL.createObjectURL(file) : null;
+    var row = renderAttachmentRow(container, { file_name: file.name, content_type: file.type }, {
+      previewUrl: previewUrl, statusText: "enviando..."
+    });
+
+    fetch(EDGE_FUNCTION_URL, {
+      method: "POST",
+      headers: { "apikey": SUPABASE_PUBLISHABLE_KEY, "Content-Type": "application/json" },
+      body: JSON.stringify({
+        p_slug: PROJECT_SLUG, p_token: PROJECT_TOKEN,
+        p_question: questionNumber, p_file_name: file.name
+      })
+    }).then(function(resp){
+      return resp.json().then(function(data){
+        if (!resp.ok) throw new Error(data.error || ("erro " + resp.status));
+        return data;
+      });
+    }).then(function(signed){
+      return storageClient.storage.from("briefing-anexos").uploadToSignedUrl(signed.path, signed.token, file)
+        .then(function(uploadResult){
+          if (uploadResult.error) throw uploadResult.error;
+          return callRpc("register_attachment", {
+            p_slug: PROJECT_SLUG, p_token: PROJECT_TOKEN, p_question: questionNumber,
+            p_storage_path: signed.path, p_file_name: file.name,
+            p_content_type: file.type || null, p_size_bytes: file.size || null
+          });
+        });
+    }).then(function(){
+      row.querySelector(".status").textContent = "✓ enviado";
+      row.querySelector(".status").className = "status ok";
+      showToast("Arquivo enviado e confirmado.");
+      loadAttachments(); // recarrega pra pegar o id real (necessário pra poder remover depois)
+    }).catch(function(err){
+      row.querySelector(".status").textContent = "falhou";
+      row.querySelector(".status").className = "status err";
+      showToast("Não deu pra enviar: " + err.message);
+    });
+  }
+
+  function loadAttachments(){
+    callRpc("list_attachments", { p_slug: PROJECT_SLUG, p_token: PROJECT_TOKEN }).then(function(rows){
+      document.querySelectorAll(".attach-list").forEach(function(el){ el.innerHTML = ""; });
+      (rows || []).forEach(function(att){
+        var container = attachListEl_for(att.question_number);
+        if (container) renderAttachmentRow(container, att, { statusText: "", statusClass: "ok" });
+      });
+    }).catch(function(err){
+      showToast("Não deu pra carregar anexos já enviados: " + err.message);
+    });
+  }
+
   var STORAGE_KEY = "ow_questionario_especialista_v1";
 
   var BLOCKS = [
@@ -599,6 +751,23 @@
         span.textContent = q.attach;
         li.appendChild(span);
         attachListEl.appendChild(li);
+
+        var attachBox = document.createElement("div");
+        attachBox.className = "attach-box";
+        attachBox.innerHTML =
+          '<label class="attach-input-label">📎 Escolher arquivos' +
+            '<input type="file" multiple accept="image/*,.pdf,.doc,.docx,.xls,.xlsx,.mp4,.mov,.mp3,.wav">' +
+          '</label>' +
+          '<div class="attach-list" data-attach-q="' + q.n + '"></div>';
+        card.appendChild(attachBox);
+
+        var fileInput = attachBox.querySelector("input[type=file]");
+        fileInput.addEventListener("change", function(){
+          var files = Array.prototype.slice.call(this.files);
+          var qn = parseInt(this.closest(".question").id.replace("q-",""), 10);
+          files.forEach(function(file){ handleFileUpload(qn, file); });
+          this.value = "";
+        });
       }
 
       var textarea = card.querySelector("textarea");
@@ -685,6 +854,7 @@
   });
 
   updateProgress();
+  loadAttachments(); // carrega anexos já enviados em visitas anteriores a este mesmo link
 
   // ---------- Resumo / exportação ----------
   function buildSummaryText(){
