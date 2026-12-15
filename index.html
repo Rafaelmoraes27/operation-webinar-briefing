@@ -427,12 +427,7 @@
   var params = new URLSearchParams(location.search);
   var PROJECT_SLUG = params.get("p") || "";
   var PROJECT_TOKEN = params.get("t") || "";
-
-  if (!PROJECT_SLUG || !PROJECT_TOKEN){
-    document.getElementById("mainWrap").style.display = "none";
-    document.getElementById("gatekeeper").style.display = "block";
-    return; // não monta o formulário sem link válido
-  }
+  var SHORT_CODE = params.get("c") || "";
 
   function callRpc(fnName, args){
     return fetch(SUPABASE_URL + "/rest/v1/rpc/" + fnName, {
@@ -453,6 +448,30 @@
       });
     });
   }
+
+  function mostrarGatekeeper(){
+    document.getElementById("mainWrap").style.display = "none";
+    document.getElementById("gatekeeper").style.display = "block";
+  }
+
+  // Três formas de chegar aqui: link longo (?p=slug&t=token, sempre funciona, nunca removido),
+  // link curto (?c=código — resolve pro mesmo slug/token por trás, via RPC, sem expor nada a
+  // mais na URL do que o próprio código), ou nenhum dos dois (link incompleto).
+  if (PROJECT_SLUG && PROJECT_TOKEN){
+    montarFormulario();
+  } else if (SHORT_CODE){
+    callRpc("resolver_link_curto", { p_code: SHORT_CODE })
+      .then(function(data){
+        PROJECT_SLUG = data.slug;
+        PROJECT_TOKEN = data.token;
+        montarFormulario();
+      })
+      .catch(function(){ mostrarGatekeeper(); });
+  } else {
+    mostrarGatekeeper();
+  }
+
+  function montarFormulario(){
 
   // ---------- Anexos (upload real, via Edge Function + Storage) ----------
   // A Edge Function "get-upload-url" valida o link (slug+token) e devolve uma URL assinada
@@ -925,6 +944,8 @@
   clearModal.addEventListener("click", function(e){
     if (e.target === clearModal) clearModal.classList.remove("open");
   });
+
+  } // fim de montarFormulario()
 
 })();
 </script>
