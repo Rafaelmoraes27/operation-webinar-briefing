@@ -847,7 +847,9 @@
 
   fNome.value = state.meta.nome || "";
   fProduto.value = state.meta.produto || "";
-  fData.value = state.meta.data || new Date().toISOString().slice(0,10);
+  // toISOString() usa UTC — entre 21h e 23h59 de Brasília já é "amanhã" em UTC, sugerindo a
+  // data errada. Intl.DateTimeFormat com a timezone explícita dá a data local de verdade.
+  fData.value = state.meta.data || new Intl.DateTimeFormat("en-CA", { timeZone: "America/Sao_Paulo" }).format(new Date());
 
   [["nome", fNome], ["produto", fProduto], ["data", fData]].forEach(function(pair){
     var key = pair[0], el = pair[1];
