@@ -4,7 +4,7 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Questionário do Especialista</title>
-<meta name="claude:search" content="Formulário de intake para especialistas que vão vender num webinário: 21 perguntas em 5 blocos sobre oferta, público, história e provas. A pessoa preenche por blocos, o progresso salva sozinho no navegador, e ao final pode copiar tudo ou abrir o WhatsApp pra mandar as respostas. Visual premium estilo SaaS: grafite profundo, gradientes azul-turquesa, símbolo M da marca Operation Webinar recriado em vetor, presente como marca d'água fixa durante a rolagem. Também chamado de briefing do especialista, questionário do Taioba, ou formulário de matéria-prima do roteiro.">
+<meta name="claude:search" content="Formulário de intake para especialistas que vão vender num webinário: 21 perguntas em 5 blocos sobre oferta, público, história e provas, com upload real de anexos em 7 delas. A pessoa preenche por blocos; cada resposta e cada anexo são salvos automaticamente no servidor (Supabase) enquanto ela digita, e ao finalizar o briefing fica disponível direto para a equipe Operation Webinar, sem precisar copiar nem enviar nada manualmente. Visual premium estilo SaaS: grafite profundo, gradientes azul-turquesa, símbolo M da marca Operation Webinar recriado em vetor, presente como marca d'água fixa durante a rolagem. Também chamado de briefing do especialista, questionário do Taioba, ou formulário de matéria-prima do roteiro.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Chivo:wght@400;600;700;900&family=IBM+Plex+Sans:wght@400;500;600&display=swap" rel="stylesheet">
@@ -364,7 +364,7 @@
     <div class="hero-word"><b>OPERATION</b><em>WEBINAR</em></div>
     <p class="hero-tagline">Webinário pronto para converter.</p>
     <h1>Questionário do Especialista</h1>
-    <p class="sub">Matéria-prima para o roteiro do seu webinário de vendas. 21 perguntas, 5 blocos. Responda aos poucos — o que você digita fica salvo neste navegador — e no final você copia tudo de uma vez ou manda direto pelo WhatsApp.</p>
+    <p class="sub">Matéria-prima para o roteiro do seu webinário de vendas. 21 perguntas, 5 blocos. Responda aos poucos — cada resposta e cada anexo são salvos automaticamente no servidor enquanto você preenche. Ao concluir, o briefing fica disponível direto para a equipe Operation Webinar — não precisa copiar nem enviar nada.</p>
   </div>
 
   <div class="id-card">
@@ -385,27 +385,20 @@
   <div id="blocks"></div>
 
   <div class="review">
-    <h2>Revisar e enviar</h2>
-    <p>Suas respostas já estão sendo salvas no servidor conforme você digita (olha a bolinha de cada pergunta: amarela é "salvando", verde é "confirmado"). Quando as 21 estiverem verdes, clique em finalizar.</p>
+    <h2>Revisar e finalizar</h2>
+    <p>Suas respostas e seus anexos já estão salvos no servidor conforme você preenche (olha a bolinha de cada pergunta: amarela é "salvando", verde é "confirmado"). Quando as 21 estiverem verdes, clique em finalizar.</p>
     <div class="finalize-box">
-      <button class="btn btn-primary" id="btnFinalize">✅ Finalizar e enviar</button>
+      <button class="btn btn-primary" id="btnFinalize">✅ Finalizar briefing</button>
       <div class="finalize-status" id="finalizeStatus"></div>
     </div>
     <div class="review-actions" style="margin-top:16px;">
-      <button class="btn btn-ghost" id="btnCopy">📋 Copiar todas as respostas</button>
-      <a class="btn btn-ghost" id="btnWhats" href="#" target="_blank" rel="noopener">💬 Abrir WhatsApp</a>
       <button class="btn btn-ghost" id="btnPreview">👁 Ver resumo</button>
       <button class="btn btn-danger" id="btnClear">Limpar respostas</button>
     </div>
     <div class="summary-box" id="summaryBox" style="display:none;"></div>
-
-    <div class="checklist">
-      <h3>Arquivos para enviar à parte (WhatsApp, e-mail ou link do Drive)</h3>
-      <ul id="attachList"></ul>
-    </div>
   </div>
 
-  <footer>Operation Webinar — Questionário do Especialista. Suas respostas ficam salvas só neste navegador até você enviá-las.</footer>
+  <footer>Operation Webinar — Questionário do Especialista. Suas respostas e seus anexos ficam salvos automaticamente no servidor — a equipe Operation Webinar já tem acesso assim que você finalizar.</footer>
 </div>
 
 <div class="toast" id="toast"></div>
@@ -693,7 +686,6 @@
 
   // ---------- Construção da página ----------
   var blocksEl = document.getElementById("blocks");
-  var attachListEl = document.getElementById("attachList");
 
   BLOCKS.forEach(function(block, bi){
     var section = document.createElement("div");
@@ -744,13 +736,6 @@
         att.innerHTML = '<span class="pin">📎</span><span></span>';
         att.querySelector("span:last-child").textContent = "Envie também: " + q.attach;
         card.appendChild(att);
-
-        var li = document.createElement("li");
-        li.innerHTML = "<b>" + q.n + ". " + q.title + ":</b> ";
-        var span = document.createElement("span");
-        span.textContent = q.attach;
-        li.appendChild(span);
-        attachListEl.appendChild(li);
 
         var attachBox = document.createElement("div");
         attachBox.className = "attach-box";
@@ -886,19 +871,6 @@
     toastTimer = setTimeout(function(){ toastEl.classList.remove("show"); }, 2600);
   }
 
-  document.getElementById("btnCopy").addEventListener("click", function(){
-    var text = buildSummaryText();
-    try{
-      navigator.clipboard.writeText(text).then(function(){
-        showToast("Respostas copiadas. Agora é só colar onde quiser enviar.");
-      }).catch(function(){
-        showToast("Não deu pra copiar automaticamente. Use \"Ver resumo\" e copie na mão.");
-      });
-    }catch(e){
-      showToast("Não deu pra copiar automaticamente. Use \"Ver resumo\" e copie na mão.");
-    }
-  });
-
   var summaryBox = document.getElementById("summaryBox");
   var previewOpen = false;
   document.getElementById("btnPreview").addEventListener("click", function(){
@@ -913,12 +885,6 @@
     }
   });
 
-  var whatsBtn = document.getElementById("btnWhats");
-  whatsBtn.addEventListener("click", function(){
-    var msg = "Oi! Preenchi o Questionário do Especialista da Operation Webinar. Já copiei minhas respostas — vou colar aqui em seguida.";
-    whatsBtn.href = "https://wa.me/?text=" + encodeURIComponent(msg);
-  });
-
   // ---------- Finalizar (confirmado pelo banco, não só pelo navegador) ----------
   var finalizeBtn = document.getElementById("btnFinalize");
   var finalizeStatus = document.getElementById("finalizeStatus");
@@ -930,7 +896,7 @@
     callRpc("finalize_briefing", { p_slug: PROJECT_SLUG, p_token: PROJECT_TOKEN })
       .then(function(){
         finalizeStatus.className = "finalize-status ok";
-        finalizeStatus.textContent = "Envio confirmado! Suas 21 respostas estão registradas.";
+        finalizeStatus.textContent = "Briefing finalizado! Suas 21 respostas e seus anexos já estão com a equipe Operation Webinar.";
       })
       .catch(function(err){
         finalizeStatus.className = "finalize-status err";
