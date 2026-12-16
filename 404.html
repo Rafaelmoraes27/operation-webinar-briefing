@@ -1,0 +1,431 @@
+<!DOCTYPE html>
+<!-- Fallback do GitHub Pages para links amigáveis (/codigo). Mesmo HTML/CSS do index.html;
+     mantenha os dois em sincronia se o layout mudar. A lógica fica toda em app.js (compartilhado). -->
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Questionário do Especialista</title>
+<meta name="claude:search" content="Formulário de intake para especialistas que vão vender num webinário: 21 perguntas em 5 blocos sobre oferta, público, história e provas, com upload real de anexos em 7 delas. A pessoa preenche por blocos; cada resposta e cada anexo são salvos automaticamente no servidor (Supabase) enquanto ela digita, e ao finalizar o briefing fica disponível direto para a equipe Operation Webinar, sem precisar copiar nem enviar nada manualmente. Visual premium estilo SaaS: grafite profundo, gradientes azul-turquesa, símbolo M da marca Operation Webinar recriado em vetor, presente como marca d'água fixa durante a rolagem. Também chamado de briefing do especialista, questionário do Taioba, ou formulário de matéria-prima do roteiro.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Chivo:wght@400;600;700;900&family=IBM+Plex+Sans:wght@400;500;600&display=swap" rel="stylesheet">
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
+<style>
+  /* Paleta: grafite profundo + gradientes azul-turquesa, inspirados na identidade Operation Webinar.
+     O símbolo M original é recriado como forma vetorial (não a imagem fotográfica com textura/3D),
+     usado em três escalas: ícone do cabeçalho, marca do hero, e marca d'água gigante de fundo. */
+  :root{
+    --bg: #0a0c0e;
+    --surface: #14181b;
+    --surface-2: #1b2024;
+    --surface-hover: #222930;
+    --border: #262c31;
+    --text: #f1f4f5;
+    --text-muted: #96a2a9;
+    --text-faint: #5c666d;
+    --accent: #2bb6d1;
+    --accent-2: #4f8ef7;
+    --accent-strong: #5cd3ea;
+    --accent-ink: #06181c;
+    --success: #3fcb83;
+    --warning: #e8b339;
+    --font-display: 'Chivo', ui-sans-serif, system-ui, sans-serif;
+    --font-body: 'IBM Plex Sans', ui-sans-serif, system-ui, sans-serif;
+    --radius: 16px;
+    color-scheme: dark;
+  }
+
+  *{box-sizing:border-box;}
+  html,body{margin:0;padding:0; height:100%;}
+  body{
+    background-color:var(--bg);
+    background-image:
+      radial-gradient(900px 560px at 10% -10%, rgba(43,182,209,0.16), transparent 62%),
+      radial-gradient(760px 540px at 110% 18%, rgba(79,142,247,0.11), transparent 60%),
+      radial-gradient(820px 760px at 48% 115%, rgba(43,182,209,0.10), transparent 62%),
+      radial-gradient(rgba(255,255,255,0.03) 1px, transparent 1px);
+    background-size: auto, auto, auto, 30px 30px;
+    background-attachment: fixed, fixed, fixed, fixed;
+    background-repeat: no-repeat, no-repeat, no-repeat, repeat;
+    color:var(--text);
+    font-family:var(--font-body);
+    font-size:16px;
+    line-height:1.5;
+    -webkit-font-smoothing:antialiased;
+    position:relative;
+  }
+  h1,h2,h3{font-family:var(--font-display); text-wrap:balance; margin:0;}
+  a{color:var(--accent-strong);}
+  button{font-family:var(--font-body);}
+
+  /* Marca d'água fixa: forma geométrica do M, não a imagem original. Acompanha a rolagem
+     em todos os 5 blocos, em opacidade muito baixa, atrás de todo o conteúdo. */
+  .bg-mark{
+    position:fixed; top:6vh; left:50%; transform:translateX(-50%);
+    width:min(94vw, 880px); height:auto;
+    color:var(--accent); opacity:0.05;
+    z-index:0; pointer-events:none;
+  }
+
+  .topbar, .wrap{position:relative; z-index:1;}
+
+  .wrap{max-width:720px; margin:0 auto; padding:0 16px 96px;}
+
+  /* ---------- Topo / marca ---------- */
+  .topbar{
+    position:sticky; top:0; z-index:20;
+    background:rgba(10,12,14,0.82); backdrop-filter:blur(12px);
+  }
+  .topbar::after{
+    content:""; position:absolute; left:0; right:0; bottom:0; height:1px;
+    background:linear-gradient(90deg, transparent, rgba(43,182,209,.6), transparent);
+  }
+  .topbar-inner{
+    max-width:720px; margin:0 auto; padding:13px 16px;
+    display:flex; align-items:center; gap:16px;
+  }
+  .brand{display:flex; align-items:center; gap:10px; flex:none;}
+  .brand-mark{width:38px; height:auto; flex:none; color:var(--accent-strong);
+    filter:drop-shadow(0 0 8px rgba(43,182,209,.4));}
+  .brand-word{display:flex; flex-direction:column; line-height:1.05; font-family:var(--font-display);}
+  .brand-word b{font-size:13px; font-weight:800; letter-spacing:.07em; color:var(--text);}
+  .brand-word em{font-style:normal; font-size:11.5px; font-weight:700; letter-spacing:.09em; color:var(--accent-strong);}
+
+  .topbar-progress{flex:1; min-width:0;}
+  .progress-track{height:7px; border-radius:999px; background:var(--surface-2); overflow:hidden;
+    box-shadow:inset 0 1px 2px rgba(0,0,0,.45);}
+  .progress-fill{height:100%; border-radius:999px; background:linear-gradient(90deg, var(--accent), var(--accent-strong));
+    width:0%; transition:width .3s ease; box-shadow:0 0 10px rgba(43,182,209,.55);}
+  .progress-label{display:block; font-size:11.5px; font-weight:600; color:var(--accent-strong);
+    letter-spacing:.02em; margin-top:5px; font-variant-numeric:tabular-nums;}
+
+  @media (max-width:480px){
+    .brand-mark{width:30px;}
+    .brand-word b{font-size:11px;}
+    .brand-word em{font-size:9.5px;}
+    .topbar-inner{gap:10px; padding:11px 14px;}
+  }
+
+  /* ---------- Hero ---------- */
+  .hero{padding:52px 0 10px; text-align:center;}
+  .hero-mark{width:86px; height:auto; margin:0 auto 16px; display:block; color:var(--accent-strong);
+    filter:drop-shadow(0 14px 32px rgba(43,182,209,.28));}
+  .hero-word{display:flex; flex-direction:column; align-items:center; line-height:1.08; margin-bottom:8px;}
+  .hero-word b{font-family:var(--font-display); font-size:32px; font-weight:900; letter-spacing:-0.01em;}
+  .hero-word em{font-style:normal; font-family:var(--font-display); font-size:21px; font-weight:800;
+    letter-spacing:.03em; color:var(--accent-strong);}
+  .hero-tagline{color:var(--text-faint); font-size:12.5px; letter-spacing:.06em; text-transform:uppercase;
+    margin:2px 0 26px;}
+  .hero h1{font-size:27px; font-weight:900; letter-spacing:-0.01em;}
+  .hero p.sub{color:var(--text-muted); font-size:15px; max-width:52ch; margin:10px auto 0;}
+
+  @media (max-width:480px){
+    .hero{padding:36px 0 6px;}
+    .hero-mark{width:64px;}
+    .hero-word b{font-size:25px;}
+    .hero-word em{font-size:16px;}
+    .hero h1{font-size:22px;}
+  }
+
+  /* ---------- Superfícies premium (cartões) ---------- */
+  .id-card, .question, .review{
+    background:
+      linear-gradient(180deg, rgba(255,255,255,.02), rgba(255,255,255,0) 40%),
+      var(--surface);
+    border:1px solid var(--border);
+    border-radius:var(--radius);
+    box-shadow:inset 0 1px 0 rgba(255,255,255,.03), 0 1px 3px rgba(0,0,0,.3);
+  }
+
+  .id-card{padding:18px 18px 20px; margin:28px 0; display:grid; gap:14px;}
+  @media (min-width:560px){ .id-card{grid-template-columns:1fr 1fr 1fr;} }
+  .field label{display:block; font-size:11.5px; font-weight:700; color:var(--text-muted); text-transform:uppercase; letter-spacing:.06em; margin-bottom:7px;}
+  .field input{
+    width:100%; background:var(--surface-2); border:1px solid var(--border); border-radius:10px;
+    color:var(--text); padding:10px 12px; font-size:15px; font-family:var(--font-body);
+  }
+  .field input:focus{outline:none; border-color:var(--accent); box-shadow:0 0 0 3px rgba(43,182,209,.16);}
+
+  /* ---------- Blocos ---------- */
+  .block{margin-top:46px;}
+  .block-head{
+    display:flex; align-items:center; gap:12px; margin-bottom:6px;
+    padding-bottom:12px; position:relative;
+  }
+  .block-head::after{
+    content:""; position:absolute; left:0; right:0; bottom:0; height:1px;
+    background:linear-gradient(90deg, rgba(43,182,209,.45), transparent 70%);
+  }
+  .block-num{
+    font-family:var(--font-display); font-weight:900; font-size:14px; color:var(--accent-ink);
+    background:linear-gradient(135deg, var(--accent-strong), var(--accent));
+    border-radius:10px; width:28px; height:28px;
+    display:flex; align-items:center; justify-content:center; flex:none;
+    box-shadow:0 0 0 4px rgba(43,182,209,.1), 0 3px 10px rgba(43,182,209,.35);
+  }
+  .block-head h2{font-size:18.5px; font-weight:700; color:var(--text); letter-spacing:.01em;}
+  .block-count{margin-left:auto; font-size:12px; font-weight:600; color:var(--text-faint); font-variant-numeric:tabular-nums; white-space:nowrap;}
+
+  .question{
+    padding:20px 20px 18px; margin-top:14px; position:relative;
+    transition:border-color .2s ease, box-shadow .2s ease;
+  }
+  .question.answered{border-color:rgba(63,203,131,0.4);}
+  .question:focus-within{
+    border-color:rgba(43,182,209,.5);
+    box-shadow:inset 0 1px 0 rgba(255,255,255,.03), 0 0 0 3px rgba(43,182,209,.12);
+  }
+  .q-top{display:flex; gap:12px; align-items:flex-start;}
+  .q-badge{
+    flex:none; width:27px; height:27px; border-radius:8px;
+    background:var(--surface-2); color:var(--text-muted); font-size:13px; font-weight:700;
+    display:flex; align-items:center; justify-content:center; font-variant-numeric:tabular-nums;
+    transition:background .2s, color .2s; border:1px solid var(--border);
+    position:relative;
+  }
+  .question.answered .q-badge{background:var(--success); color:#07220f; border-color:transparent;}
+  .sync-dot{
+    position:absolute; right:-3px; bottom:-3px; width:10px; height:10px; border-radius:50%;
+    background:var(--text-faint); border:2px solid var(--surface); transition:background .2s;
+  }
+  .sync-dot[data-state="pending"]{background:var(--warning);}
+  .sync-dot[data-state="synced"]{background:var(--success);}
+  .sync-dot[data-state="error"]{background:#e8827a;}
+
+  .gatekeeper{
+    max-width:460px; margin:18vh auto; text-align:center; padding:0 16px;
+  }
+  .gatekeeper h1{font-size:22px; margin-bottom:10px;}
+  .gatekeeper p{color:var(--text-muted); font-size:14.5px; line-height:1.6;}
+
+  .finalize-box{
+    margin-top:16px; padding-top:16px; border-top:1px solid var(--border);
+  }
+  .finalize-status{font-size:13.5px; color:var(--text-muted); margin-top:10px;}
+  .finalize-status.ok{color:var(--success);}
+  .finalize-status.err{color:#e8827a;}
+  .q-title{font-weight:700; font-size:15.5px; color:var(--text); margin-bottom:3px; letter-spacing:.005em;}
+  .q-prompt{color:var(--text-muted); font-size:14px; margin:2px 0 11px; line-height:1.55;}
+  .q-hints{list-style:none; margin:0 0 12px; padding:0; color:var(--text-faint); font-size:13px; line-height:1.6;}
+  .q-hints li{position:relative; padding-left:16px; margin-bottom:3px;}
+  .q-hints li::before{content:"›"; position:absolute; left:0; top:0; color:var(--accent); font-weight:700;}
+  textarea{
+    width:100%; min-height:90px; resize:vertical;
+    background:var(--surface-2); border:1px solid var(--border); border-radius:10px;
+    color:var(--text); padding:11px 13px; font-size:14.5px; font-family:var(--font-body); line-height:1.55;
+  }
+  textarea:focus{outline:none; border-color:var(--accent); box-shadow:0 0 0 3px rgba(43,182,209,.14);}
+  .attach{
+    margin-top:11px; display:flex; gap:8px; align-items:flex-start;
+    background:rgba(232,179,57,0.07); border:1px solid rgba(232,179,57,0.3);
+    border-radius:10px; padding:9px 11px; font-size:13px; color:#f0cd82;
+  }
+  .attach .pin{flex:none;}
+
+  .attach-box{margin-top:12px;}
+  .attach-input-label{
+    display:inline-flex; align-items:center; gap:7px; cursor:pointer;
+    background:var(--surface-2); border:1px solid var(--border); border-radius:9px;
+    padding:8px 13px; font-size:13.5px; font-weight:600; color:var(--text);
+  }
+  .attach-input-label:hover{background:var(--surface-hover);}
+  /* Visualmente escondido, mas presente de verdade — "display:none" sozinho falha em abrir
+     o seletor de arquivo em alguns navegadores de celular (Safari iOS, alguns WebViews). */
+  .attach-input-label input{
+    position:absolute; width:1px; height:1px; padding:0; margin:-1px;
+    overflow:hidden; clip:rect(0,0,0,0); white-space:nowrap; border:0;
+  }
+  .attach-list{margin-top:10px; display:grid; gap:8px;}
+  .attach-item{
+    display:flex; align-items:center; gap:10px;
+    background:var(--surface-2); border:1px solid var(--border); border-radius:9px;
+    padding:7px 10px; font-size:13px;
+  }
+  .attach-item .thumb{
+    width:34px; height:34px; border-radius:6px; object-fit:cover; flex:none;
+    background:var(--surface); border:1px solid var(--border);
+  }
+  .attach-item .thumb-icon{
+    width:34px; height:34px; border-radius:6px; flex:none; display:flex;
+    align-items:center; justify-content:center; background:var(--surface);
+    border:1px solid var(--border); font-size:15px;
+  }
+  .attach-item .name{flex:1; min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; color:var(--text-muted);}
+  .attach-item .status{flex:none; font-size:11.5px; color:var(--text-faint);}
+  .attach-item .status.ok{color:var(--success);}
+  .attach-item .status.err{color:#e8827a;}
+  .attach-item button.rm{
+    flex:none; border:none; background:transparent; color:var(--text-faint);
+    cursor:pointer; font-size:15px; padding:2px 4px; border-radius:6px;
+  }
+  .attach-item button.rm:hover{color:#e8827a; background:rgba(232,130,122,0.1);}
+
+  /* ---------- Rodapé de revisão ---------- */
+  .review{margin-top:48px; padding:24px;}
+  .review h2{font-size:20px; margin-bottom:6px; font-weight:800;}
+  .review p{color:var(--text-muted); font-size:14px; margin:4px 0 18px;}
+  .review-actions{display:flex; flex-wrap:wrap; gap:10px;}
+  .btn{
+    appearance:none; border:none; border-radius:10px; padding:11px 16px; font-size:14.5px; font-weight:700;
+    cursor:pointer; display:inline-flex; align-items:center; gap:8px; text-decoration:none;
+    transition:transform .08s ease, filter .15s ease, opacity .15s ease;
+  }
+  .btn:active{transform:scale(0.98);}
+  .btn-primary{background:linear-gradient(135deg, var(--accent-strong), var(--accent)); color:var(--accent-ink);
+    box-shadow:0 4px 18px rgba(43,182,209,.32);}
+  .btn-primary:hover{filter:brightness(1.07);}
+  .btn-ghost{background:var(--surface-2); color:var(--text); border:1px solid var(--border);}
+  .btn-ghost:hover{background:var(--surface-hover);}
+  .btn-danger{background:transparent; color:#e8827a; border:1px solid rgba(232,130,122,0.4);}
+  .btn[disabled]{opacity:.45; cursor:not-allowed;}
+  .toast{
+    position:fixed; left:50%; bottom:24px; transform:translateX(-50%) translateY(20px);
+    background:var(--surface-2); border:1px solid var(--border); color:var(--text);
+    padding:10px 16px; border-radius:999px; font-size:13.5px; opacity:0; pointer-events:none;
+    transition:opacity .2s ease, transform .2s ease; box-shadow:0 10px 30px rgba(0,0,0,.5);
+    z-index:40;
+  }
+  .toast.show{opacity:1; transform:translateX(-50%) translateY(0);}
+
+  .checklist{margin-top:20px; border-top:1px solid var(--border); padding-top:18px;}
+  .checklist h3{font-size:13.5px; color:var(--text-muted); font-weight:700; margin-bottom:9px; letter-spacing:.02em;}
+  .checklist ul{list-style:none; margin:0; padding:0; display:grid; gap:7px;}
+  .checklist li{font-size:13.5px; color:var(--text-muted); display:flex; gap:8px;}
+  .checklist li b{color:var(--text);}
+
+  .summary-box{
+    margin-top:18px; background:var(--surface-2); border:1px solid var(--border); border-radius:10px;
+    padding:14px; max-height:260px; overflow:auto; font-size:13px; color:var(--text-muted);
+    white-space:pre-wrap; font-family:ui-monospace, 'SF Mono', monospace;
+  }
+
+  footer{text-align:center; color:var(--text-faint); font-size:12.5px; padding:40px 16px 8px; letter-spacing:.01em;}
+
+  /* ---------- Modal de confirmação (sem usar confirm() nativo) ---------- */
+  .modal-backdrop{
+    position:fixed; inset:0; background:rgba(0,0,0,.65); display:none;
+    align-items:center; justify-content:center; z-index:50; padding:20px;
+  }
+  .modal-backdrop.open{display:flex;}
+  .modal{
+    background:var(--surface); border:1px solid var(--border); border-radius:var(--radius);
+    padding:22px; max-width:360px; width:100%;
+  }
+  .modal h3{font-size:17px; margin-bottom:8px;}
+  .modal p{color:var(--text-muted); font-size:14px; margin:0 0 18px;}
+  .modal .row{display:flex; gap:10px; justify-content:flex-end;}
+
+  @media (max-width:480px){
+    .block-head h2{font-size:16.5px;}
+    .question{padding:16px 16px 15px;}
+  }
+</style>
+</head>
+<body>
+
+<!-- Sprite da marca: forma do M recriada em vetor (não a imagem fotográfica original),
+     reaproveitada em três escalas via <use>. -->
+<svg style="position:absolute; width:0; height:0; overflow:hidden" aria-hidden="true">
+  <symbol id="owMarkShape" viewBox="0 0 140 86">
+    <rect x="4" y="40" width="27" height="6" rx="1" fill="currentColor" opacity=".85"/>
+    <rect x="109" y="40" width="27" height="6" rx="1" fill="currentColor" opacity=".85"/>
+    <path d="M38,72 L38,14 L70,50 L102,14 L102,72" fill="none" stroke="currentColor"
+      stroke-width="15" stroke-linejoin="miter" stroke-linecap="square"/>
+  </symbol>
+</svg>
+
+<svg class="bg-mark" viewBox="0 0 140 86" aria-hidden="true"><use href="#owMarkShape"></use></svg>
+
+<div class="topbar">
+  <div class="topbar-inner">
+    <div class="brand">
+      <svg class="brand-mark" viewBox="0 0 140 86" aria-hidden="true"><use href="#owMarkShape"></use></svg>
+      <div class="brand-word"><b>OPERATION</b><em>WEBINAR</em></div>
+    </div>
+    <div class="topbar-progress">
+      <div class="progress-track"><div class="progress-fill" id="progressFill"></div></div>
+      <div class="progress-label" id="progressLabel">0 de 21 respondidas</div>
+    </div>
+  </div>
+</div>
+
+<div class="gatekeeper" id="gatekeeper" style="display:none;">
+  <h1>Link incompleto</h1>
+  <p>Este formulário precisa de um link exclusivo, gerado para o seu projeto. Peça novamente para quem te enviou o link da Operation Webinar.</p>
+</div>
+
+<div class="gatekeeper" id="finalizedScreen" style="display:none;">
+  <h1>Briefing finalizado!</h1>
+  <p>Este briefing já foi preenchido e enviado com sucesso. Não é mais possível realizar alterações.</p>
+</div>
+
+<div class="gatekeeper" id="rateLimitScreen" style="display:none;">
+  <h1>Muitas tentativas</h1>
+  <p>Detectamos várias tentativas seguidas de acesso. Aguarde alguns minutos e tente abrir o link novamente.</p>
+</div>
+
+<div class="wrap" id="mainWrap">
+
+  <!-- Campo-isca: invisível para pessoas, qualquer robô genérico que preencher tudo cai aqui. -->
+  <input type="text" id="hp-field" name="empresa_site" autocomplete="off" tabindex="-1"
+    style="position:absolute; left:-9999px; top:-9999px; opacity:0;" aria-hidden="true">
+
+  <div class="hero">
+    <svg class="hero-mark" viewBox="0 0 140 86" aria-hidden="true"><use href="#owMarkShape"></use></svg>
+    <div class="hero-word"><b>OPERATION</b><em>WEBINAR</em></div>
+    <p class="hero-tagline">Webinário pronto para converter.</p>
+    <h1>Questionário do Especialista</h1>
+    <p class="sub">Matéria-prima para o roteiro do seu webinário de vendas. 21 perguntas, 5 blocos. Responda aos poucos — cada resposta e cada anexo são salvos automaticamente no servidor enquanto você preenche. Ao concluir, o briefing fica disponível direto para a equipe Operation Webinar — não precisa copiar nem enviar nada.</p>
+  </div>
+
+  <div class="id-card">
+    <div class="field">
+      <label for="f-nome">Seu nome</label>
+      <input id="f-nome" type="text">
+    </div>
+    <div class="field">
+      <label for="f-produto">Nome do produto</label>
+      <input id="f-produto" type="text">
+    </div>
+    <div class="field">
+      <label for="f-data">Data do preenchimento</label>
+      <input id="f-data" type="date">
+    </div>
+  </div>
+
+  <div id="blocks"></div>
+
+  <div class="review">
+    <h2>Revisar e finalizar</h2>
+    <p>Suas respostas e seus anexos já estão salvos no servidor conforme você preenche (olha a bolinha de cada pergunta: amarela é "salvando", verde é "confirmado"). Quando as 21 estiverem verdes, clique em finalizar.</p>
+    <div class="finalize-box">
+      <button class="btn btn-primary" id="btnFinalize">✅ Finalizar briefing</button>
+      <div class="finalize-status" id="finalizeStatus"></div>
+    </div>
+    <div class="review-actions" style="margin-top:16px;">
+      <button class="btn btn-ghost" id="btnPreview">👁 Ver resumo</button>
+      <button class="btn btn-danger" id="btnClear">Limpar respostas</button>
+    </div>
+    <div class="summary-box" id="summaryBox" style="display:none;"></div>
+  </div>
+
+  <footer>Operation Webinar — Questionário do Especialista. Suas respostas e seus anexos ficam salvos automaticamente no servidor — a equipe Operation Webinar já tem acesso assim que você finalizar.</footer>
+</div>
+
+<div class="toast" id="toast"></div>
+
+<div class="modal-backdrop" id="clearModal">
+  <div class="modal">
+    <h3>Limpar todas as respostas?</h3>
+    <p>Isso apaga tudo que foi digitado neste navegador. Não dá pra desfazer.</p>
+    <div class="row">
+      <button class="btn btn-ghost" id="clearCancel">Cancelar</button>
+      <button class="btn btn-danger" id="clearConfirm">Limpar tudo</button>
+    </div>
+  </div>
+</div>
+
+<script src="/app.js"></script>
+</body>
+</html>
